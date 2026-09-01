@@ -88,7 +88,12 @@ export async function saveOtp(
   this: Model<IAuthModel>,
   otp: any
 ): Promise<any> {
-  var set: any = {};
+    if (!otp.loginId) {
+    // An undefined filter collapses to {} and updateOne would mutate an
+    // arbitrary document. Fail loudly instead.
+    throw new Error("saveOtp/saveAttempt requires a loginId");
+  }
+var set: any = {};
   set.otp = otp.otp;
   set.otp_generate_time = otp.otp_generate_time;
   if (otp.email) set.email = otp.email
@@ -101,7 +106,12 @@ export async function saveAttempt(
   this: Model<IAuthModel>,
   otp: any
 ): Promise<any> {
-  var set: any = {};
+    if (!otp.loginId) {
+    // An undefined filter collapses to {} and updateOne would mutate an
+    // arbitrary document. Fail loudly instead.
+    throw new Error("saveOtp/saveAttempt requires a loginId");
+  }
+var set: any = {};
   set.attempt = otp.attempt;
   const record = await this.updateOne({ loginId: otp.loginId }, {
     $set: set

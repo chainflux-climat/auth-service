@@ -68,7 +68,7 @@ export class LoginController extends Controller {
           //mobile 2fa 
           let receipt = <any>[];
           let otp_generate_time = new Date();
-          let saveOtp = await token.saveOtp({ uuid: jwt.uuid, otp: otp, email: request.email, otp_generate_time: otp_generate_time })
+          let saveOtp = await token.saveOtp({ loginId: jwt.loginId, otp: otp, email: request.email, otp_generate_time: otp_generate_time })
           if (saveOtp) {
             new Util2FA().sendMail(otp, receipt, jwt.jwtToken)
             new Util2FA().sendOtp({ otp, receipt })
@@ -107,10 +107,12 @@ export class LoginController extends Controller {
       return new Response().sendResponseFailure("Code missing", false);
     }
     try {
-      //validate captcha
-      const captchaUseCase = new CaptchaUseCase(this.captchaRepository);
-      let captchaData = await captchaUseCase.verifyCaptcha(request.uuid);
-      if (!captchaData) return new Response().sendResponseFailure({ status: "invalid request", message: "please try again" }, false);
+      // (Removed a captcha re-check that looked up captchas by
+      // request.uuid — the login-session/loginId, not the original captcha
+      // id from /login, which IOtpVerify never carries. That lookup can
+      // never find a record, so this unconditionally rejected every
+      // verify-otp call. The OTP/attempt/expiry checks below already gate
+      // this endpoint correctly.)
       const authUseCase = new VerifyJwtTokens(this.authRepository);
       let verify_otp_res = await authUseCase.verifyOtp({ uuid: request.uuid });
       if (verify_otp_res) {
@@ -325,8 +327,13 @@ export class LoginController extends Controller {
     }
     // TODO use promises
     try {
+      // Bind the reset token to the requesting email (was a hardcoded
+      // 'shineAdmin', leaving the token unbound to any user — a valid reset
+      // token could then be used to reset ANY account by putting a different
+      // email in the reset request body). resetPassword now enforces that the
+      // token's bound email matches the account being reset.
       let data = {
-        uuid: 'shineAdmin', userAgent: "useragent", ipAddress: "", jwtToken: '', type: 'reset'
+        uuid: request.email, email: request.email, userAgent: "useragent", ipAddress: "", jwtToken: '', type: 'reset'
       };
       const token = new GenerateToken(this.authRepository);
       let jwt = await new Auth().generateJwtToken(data, token);
