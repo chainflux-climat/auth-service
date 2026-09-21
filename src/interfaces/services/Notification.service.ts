@@ -28,10 +28,10 @@ export class NotificationService {
         })
         .end((err, res) => {
           // Calling the end function will send the request
-          if (err) {
+          if (err || !res || !res.body) {
             console.log('An error occurred with the notification service, err:', err)
+            return resolve(null);
           }
-          if (!res || !res.body) console.log('An error occurred with the notification service, err:', err)
           resolve(res.body);
         });
     });
